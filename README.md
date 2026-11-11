@@ -41,7 +41,7 @@ Individual runs are batched in a Project with the following global parameters,
 
 * disable Harmony (`disable_harmony`, hidden, default `False`): Skip Harmony batch correction and use the uncorrected IterativeLSI embedding for clustering and UMAP. By default, Harmony runs when more than one sample remains after filtering.
 
-* SVG point size (`svg_point_size`, hidden, default `12.5`): Point size for spatially variable gene and motif plots, passed to the spatial scatter `size` argument.
+* SVG point size (`svg_point_size`, hidden, default `2.0`): Point size for spatially variable gene and motif plots, passed to the spatial scatter `size` argument.
 
 > The Project also takes a series of single-value parameters that can be found under the 'Hidden Parameters' dropdown; these parameters are less commonly varied inputs to ArchR functions.
 
@@ -75,66 +75,79 @@ The **create ArchRProject** workflow can be found in the [Workflows](https://wik
 
 6. From the Executions tab, you can view the status of the launched workflow.  Once the workflow has completed running, the status will change to 'Succeeded'; if the workflow has the status 'Failed', please contact an AtlasXomics Support Scientist.  You can click on the workflow execution to view a more granular workflow status and see output logs.
 
-7. Workflow outputs are loaded into the latch.bio [Data module](https://wiki.latch.bio/wiki/data/overview) in the `epi_analysis_archr` directory.
+7. Workflow outputs are loaded into the latch.bio [Data module](https://wiki.latch.bio/wiki/data/overview) under `<output directory>/<project name>/` (default: `epi_analysis_archr/<project name>/`).
 
 
 ## Outputs
 
 Outputs from **create ArchRProject** are loaded into latch.bio [Data module](https://wiki.latch.bio/wiki/data/overview) under `<output directory>/<project name>/`. By default this is `epi_analysis_archr/<project name>/`.
 
+File names use the submitted `<run_id>`. In condition-specific names, `<n>` is the 1-based index of a condition component split on `-` (for example, `control-before` defines two components). Outputs reflect cells retained after QC and on-tissue filtering. Comparison tables may be empty when no features meet the analysis thresholds.
+
 * `<project_name>_ArchRProject/`
   * Saved ArchRProject directory containing the Arrow files, ArchR project state, peak matrices, reproducible peak sets, motif annotations, and ArchR-generated group bigWig files.
 * `seurat_objects/`
   * All Seurat `.rds` objects for the project:
     * `<run_id>_SeuratObj.rds` — one Seurat object per run using the gene accessibility matrix from the ArchR `GeneScoreMatrix`, with spatial coordinates and ArchR metadata.
-    * `<run_id>_SeuratObjMotif.rds` — one Seurat object per run using the motif deviation score matrix calculated by the workflow's ArchR motif deviation step.
+    * `<run_id>_SeuratObjMotif.rds` — one Seurat object per run using imputed motif deviation z-scores for selected marker motifs. If no motif features remain, the objects contain zero-valued `no-motif-deviation-features-1` and `no-motif-deviation-features-2` placeholders.
     * `combined.rds` and `combined_m.rds` — combined gene and motif Seurat objects across all runs.
-    * `<run_id>_BP/` — BPCells matrix storage used by large combined Seurat objects, created only when the combined matrix exceeds the in-memory size limit.
-    * `seqlogo.rds` — position weight matrices for plotting motif sequence logos.
+    * `<run_id>_BP/` — BPCells matrix storage used by large combined Seurat objects, created when the combined cell-by-feature matrix exceeds `2^31 - 1` entries. Keep these directories with the corresponding R objects.
+    * `seqlogo.rds` — motif probability matrices for plotting sequence logos.
 * `anndata/`
   * All AnnData `.h5ad` objects for the project:
     * `<run_id>_g_converted.h5ad` and `<run_id>_m_converted.h5ad` — per-run AnnData conversions of the gene and motif Seurat objects.
-    * `combined_ge.h5ad` and `combined_motifs.h5ad` — full combined gene and motif AnnData objects with embeddings and analysis tables attached.
-    * `combined_sm_ge.h5ad` and `combined_sm_motifs.h5ad` — reduced combined gene and motif AnnData objects intended for plotting and downstream interactive visualization. FOR VISUALIZATION/PLOTTING ONLY.
+    * `combined_ge.h5ad` and `combined_motifs.h5ad` — full combined gene and motif AnnData objects with cell metadata, UMAP (`X_umap`), original spatial coordinates (`spatial`), tiled per-sample coordinates (`spatial_offset`), and available marker, enrichment, heatmap, and condition-comparison tables in `.uns`.
+    * `combined_sm_ge.h5ad` and `combined_sm_motifs.h5ad` — **visualization/plotting only**. These retain selected cell metadata, `X_umap`, `spatial_offset`, and analysis results, while removing layers, raw data, and other embeddings and reducing the feature matrix to float16 where possible. The reduced gene file is chunked for efficient per-gene access. Use the full objects for downstream analysis.
+    * The combined gene files also include spatial neighborhood enrichment, precomputed enrichment for available sample/condition groups (`.uns["cluster_nhood_enrichment_by_group"]`), and Ripley's L results. Gene and motif files include Moran's I results (`.uns["moranI"]`) when spatial autocorrelation succeeds.
 * `cluster_coverages/`, `sample_coverages/`, and `condition_coverages/`
-  * Copied `.bw` coverage tracks from ArchR group bigWig outputs. `condition_coverages/` is produced when condition-level grouping is available.
+  * Copied `.bw` coverage tracks from ArchR group bigWig outputs. Cluster and sample folders are created for every execution; `condition_coverages/` is created for multiple distinct conditions and copies the `condition_1` tracks. Folders can be empty if no tracks are available. Tracks for other condition components remain in the ArchRProject's `GroupBigWigs/` directory.
 * `cluster_peak_beds/`, `sample_peak_beds/`, `condition_peak_beds/`, and `condition_<n>_peak_beds/`
-  * BED files exported from reproducible peak sets for cluster, sample, and condition groupings. Condition folders are produced only when multiple conditions are present.
+  * Reproducible peak sets exported as `<group>.peaks.bed` (or `Union.peaks.bed` when group labels are unavailable). Cluster BEDs are exported for every execution; sample BEDs require multiple samples. Condition BEDs require multiple distinct conditions: one condition component uses `condition_peak_beds/`, while multiple components use `condition_<n>_peak_beds/`.
 * `Launch_Plots/artifact.json`
   * Latch Plots artifact metadata for opening the output in the configured AtlasXomics Plots template.
 * `figures/`
-  * Generated plot files, including UMAP, spatial, QC, heatmap, volcano, and spatially variable feature figures. This folder can include `*.pdf`, `*.png`, and matching HTML galleries such as `svg_spatial_genes.html` and `svg_spatial_motifs.html`.
+  * Generated figures, with numbered PNG pages starting at `001`:
+    * `umap_plots_<page>.png`, `spatial_plots_<page>.png`, and `qc_plots_<page>.png` — UMAP groupings, spatial clusters, and spatial QC metrics.
+    * `heatmaps_all.pdf` — cluster gene accessibility, marker peak, and motif enrichment heatmaps, when features are available.
+    * `volcano_plots_<condition>.pdf` and `volcano_plots_motifs_<n>_<condition>.pdf` — condition-comparison volcano plots, when available.
+    * `all_neighborhoods.pdf` and the Ripley's L PDF — spatial neighborhood enrichment and cluster spatial distribution.
+    * `svg_spatial_genes_<page>.png` and `svg_spatial_motifs_<page>.png` — per-sample plots of the top 10 spatially variable features, with matching `svg_spatial_genes.html` and `svg_spatial_motifs.html` galleries when plotting succeeds. Keep each HTML file beside its PNG pages.
+    * Additional ArchR-generated PDFs copied from the saved project's `Plots/` directory.
 * `tables/input_parameters.csv`
-  * Workflow parameters recorded for the run.
+  * ArchR analysis parameters recorded for the execution.
 * `tables/UMAPHarmony.csv` and `tables/spatial.csv`
-  * UMAP and spatial embeddings used in the Seurat and AnnData outputs.
+  * UMAP and spatial embeddings used in the Seurat and AnnData outputs. `UMAPHarmony.csv` keeps this filename even when Harmony is disabled or skipped.
 * `tables/obs.csv`
   * Cell metadata from the combined gene AnnData object.
+* `tables/req_meta_data.csv`
+  * Metadata exported while combining the Seurat objects.
 * `tables/medians.csv`
   * Per-run median QC summaries, including TSS enrichment, fragments, FRIP, and condition.
 * `tables/ranked_genes_per_cluster.csv`, `tables/ranked_genes_per_sample.csv`, and `tables/ranked_genes_per_condition_<n>.csv`
   * Ranked gene accessibility markers for clusters, samples, and condition comparisons. Sample and condition files are produced only when the comparison has enough groups.
 * `tables/genes_per_cluster_hm.csv`, `tables/genes_per_sample_hm.csv`, and `tables/genes_per_condition_<n>_hm.csv`
-  * Gene accessibility heatmap matrices for cluster, sample, and condition groupings.
+  * Gene accessibility heatmap matrices for cluster, sample, and condition groupings; sample and condition files require multiple groups.
 * `tables/marker_peaks_per_cluster.csv`, `tables/marker_peaks_per_sample.csv`, and `tables/marker_peaks_per_condition-<n>.csv`
   * Marker peak tables for cluster, sample, and condition groupings.
 * `tables/complete_peak_list_cluster.csv`, `tables/complete_peak_list_sample.csv`, and `tables/complete_peak_list_condition-<n>.csv`
   * Marker peak tables joined to genomic peak coordinates and annotations.
 * `tables/enrichedMotifs_cluster.csv`, `tables/enrichedMotifs_sample.csv`, and `tables/enrichedMotifs_condition_<n>.csv`
-  * Enriched motif tables for cluster, sample, and condition peak sets.
+  * Enriched motif tables for cluster, sample, and condition peak sets. Sample enrichment requires multiple samples; condition enrichment requires multiple distinct conditions.
 * `tables/motif_per_cluster_hm.csv`, `tables/motif_per_sample_hm.csv`, and `tables/motif_per_condition_<n>_hm.csv`
-  * Motif enrichment heatmap matrices for cluster, sample, and condition groupings.
+  * Motif enrichment heatmap matrices with the same availability as the corresponding enriched motif tables.
 * `tables/volcanoMarkers_genes_<n>_<condition>.csv` and `tables/volcanoMarkers_motifs_<n>_<condition>.csv`
   * Gene and motif volcano plot source tables for condition comparisons.
 * `tables/svg_genes.csv` and `tables/svg_motifs.csv`
-  * Spatial autocorrelation results for spatially variable genes and motifs, when the spatial analysis step succeeds.
+  * Moran's I spatial autocorrelation results for tested genes and motifs, when the corresponding analysis succeeds. A failed gene or motif autocorrelation/plotting step is reported as a warning and can leave its tables or figures absent.
+* Additional `tables/*.csv`
+  * ArchR peak-call tables copied from the saved project's `PeakCalls/` directory, when available.
 
 
 ## Next Steps
 
 Analysis can be performed locally or in a latch.bio [Pod](https://wiki.latch.bio/wiki/pods/overview).  For access to ATX-specific Pods, please contact your AtlasXomics Support Scientist.  
 
-Output from **create ArchRProject** can be provided to the **atlasShiny** workflow to create input for a DBiT-seq-specific R Shiny App.  For access to this workflow and app, please contact your AtlasXomics Support Scientist.
+Open `Launch_Plots/artifact.json` in the [Latch Plots](https://wiki.latch.bio/plots/overview) module to visualize the project with the configured AtlasXomics Plots template. For access to the template, please contact your AtlasXomics Support Scientist. Use the full AnnData files, Seurat objects, or saved ArchRProject for further analysis.
  
 
 ## Support
