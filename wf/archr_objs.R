@@ -821,10 +821,24 @@ if (length(unique(proj$Condition)) > 1) {
       markerList_df2_C[[i]] <- assay(markerList_C[[i]], "Pval")
       markerList_df3_C[[i]] <- assay(markerList_C[[i]], "FDR")
 
-      conditions <- sort(unique(proj@cellColData[treatment[j]][, 1]))
-      markerList_df_C[[i]] <- list()
+      # Preserve all condition names for the subsequent Map/rbind merge.
+      # A cluster can lack a condition even when the full project contains it.
+      markerList_df_C[[i]] <- lapply(
+        markerList_df, function(x) x[0, , drop = FALSE]
+      )
+      available_conditions <- Reduce(intersect, list(
+        colnames(markerList_df1_C[[i]]),
+        colnames(markerList_df2_C[[i]]),
+        colnames(markerList_df3_C[[i]])
+      ))
+      missing_conditions <- setdiff(conditions, available_conditions)
+      if (length(missing_conditions) > 0) {
+        message("Skipping unavailable marker comparisons for ", treatment[j],
+                " in cluster ", cluster, ": ",
+                paste(missing_conditions, collapse = ", "))
+      }
 
-      for (cond in conditions) {
+      for (cond in intersect(conditions, available_conditions)) {
 
         markerList_df_C[[i]][[cond]] <- DataFrame(
           markerList_df1_C[[i]][, cond],
@@ -1623,10 +1637,24 @@ if (length(unique(proj$Condition)) > 1) {
       markersMotifs_df2_C[[i]] <- assay(markersMotifs_C[[i]], "Pval")
       markersMotifs_df3_C[[i]] <- assay(markersMotifs_C[[i]], "FDR")
 
-      conditions <- sort(unique(proj@cellColData[treatment[j]][, 1]))
-      markersMotifs_df_C[[i]] <- list()
+      # Preserve all condition names for the subsequent Map/rbind merge.
+      # A cluster can lack a condition even when the full project contains it.
+      markersMotifs_df_C[[i]] <- lapply(
+        markersMotifs_df, function(x) x[0, , drop = FALSE]
+      )
+      available_conditions <- Reduce(intersect, list(
+        colnames(markersMotifs_df1_C[[i]]),
+        colnames(markersMotifs_df2_C[[i]]),
+        colnames(markersMotifs_df3_C[[i]])
+      ))
+      missing_conditions <- setdiff(conditions, available_conditions)
+      if (length(missing_conditions) > 0) {
+        message("Skipping unavailable marker comparisons for ", treatment[j],
+                " in cluster ", cluster, ": ",
+                paste(missing_conditions, collapse = ", "))
+      }
 
-      for (cond in conditions){
+      for (cond in intersect(conditions, available_conditions)){
 
         markersMotifs_df_C[[i]][[cond]] <- DataFrame(
           markersMotifs_df1_C[[i]][, cond],
