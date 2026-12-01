@@ -338,7 +338,7 @@ rownames(metadata) <- str_split_fixed(
   "-",
   2
 )[, 1]
-metadata["log10_nFrags"] <- log(metadata$nFrags)
+metadata["logn_nFrags"] <- log(metadata$nFrags)
 
 # Read one chromosome at a time and impute bounded feature blocks across
 # all cells, preserving the project's global imputation neighborhoods.
@@ -398,7 +398,7 @@ save_paginated_batches(
 print("++++ creating qc plots ++++")
 
 # feature plot from utils
-metrics <- c("TSSEnrichment", "nFrags", "log10_nFrags")
+metrics <- c("TSSEnrichment", "nFrags", "logn_nFrags")
 all_qc_plots <- list()
 for (i in seq_along(metrics)) {
   spatial_qc_plots <- list()
@@ -1361,7 +1361,7 @@ rownames(metadata) <- str_split_fixed(
   "-",
   2
 )[, 1]
-metadata["log10_nFrags"] <- log(metadata$nFrags)
+metadata["logn_nFrags"] <- log(metadata$nFrags)
 
 # create motif seurat objects -------------
 

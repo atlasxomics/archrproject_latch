@@ -120,7 +120,7 @@ def clean_adata(adata: anndata.AnnData) -> anndata.AnnData:
         "sample", "condition", "sample_name", "cluster",  # atx_snap groups
         "Sample", "SampleName", "Condition",  # ArchRProject groups
         "Clusters", "condition_1",
-        "TSSEnrichment", "n_fragment", "log10_nFrags",  # ArchRProject
+        "TSSEnrichment", "n_fragment", "logn_nFrags",  # ArchRProject
         "frac_dup", "frac_mito", "on_off", "row",  # atx_snap
         "col", "xcor", "ycor" "tsse"
     ]
