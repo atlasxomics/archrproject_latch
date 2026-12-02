@@ -20,6 +20,12 @@ RUN R -e 'remotes::install_version("ggplot2", version = "3.4.1", repos = "https:
 # Fail the image build if installation failed or these namespaces cannot coexist.
 RUN R -e 'stopifnot(packageVersion("ggplot2") == "3.4.1", packageVersion("ggrepel") == "0.9.6"); library(ggplot2); library(ggrepel); library(ArchR)'
 
+# ArchR LSI uses irlba with scale=NULL. Pin the lockfile version after
+# dependency installs to avoid regressions in optional scaling validation.
+RUN R -e 'remotes::install_version("irlba", version = "2.3.5.1", repos = "https://cran.r-project.org", upgrade = "never"); stopifnot(packageVersion("irlba") == "2.3.5.1")'
+COPY tests/test_lsi_svd.R /opt/latch/test_lsi_svd.R
+RUN Rscript --vanilla /opt/latch/test_lsi_svd.R
+
 # Copy output files for Shiny app
 COPY getDeviation_ArchR.R /root/getDeviation_ArchR.R
 
