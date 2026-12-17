@@ -653,7 +653,7 @@ def archrproject_workflow(
     * `seurat_objects/`
       * All Seurat `.rds` objects for the project:
         * `<run_id>_SeuratObj.rds` — one Seurat object per run using the gene accessibility matrix from the ArchR `GeneScoreMatrix`, with spatial coordinates and ArchR metadata.
-        * `<run_id>_SeuratObjMotif.rds` — one Seurat object per run using imputed motif deviation z-scores for selected marker motifs. If no motif features remain, the objects contain zero-valued `no-motif-deviation-features-1` and `no-motif-deviation-features-2` placeholders.
+        * `<run_id>_SeuratObjMotif.rds` — one Seurat object per run using imputed chromVAR motif deviation z-scores (not log-transformed) for selected marker motifs; undefined deviations are stored as NaN, never as zero. If no motif features remain, the objects contain zero-valued `no-motif-deviation-features-1` and `no-motif-deviation-features-2` placeholders.
         * `combined.rds` and `combined_m.rds` — combined gene and motif Seurat objects across all runs.
         * `<run_id>_BP/` — BPCells matrix storage used by large combined Seurat objects, created when the combined cell-by-feature matrix exceeds `2^31 - 1` entries. Keep these directories with the corresponding R objects.
         * `seqlogo.rds` — motif probability matrices for plotting sequence logos.

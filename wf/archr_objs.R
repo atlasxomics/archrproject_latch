@@ -1302,7 +1302,8 @@ if (length(motifs) > 1) {
     imputeWeights = getImputeWeights(proj)
   )
 
-  dev_score[is.na(dev_score)] <- 0
+  # Keep undefined deviations as NA (written as NaN); never coerce them to
+  # 0, which the sparse conversion below would drop as structural zeros.
 }
 
 if (is.null(dev_score)) {
@@ -1315,14 +1316,16 @@ if (is.null(dev_score)) {
   )
 }
 
-dev_score2 <- dev_score[!is.infinite(rowSums(dev_score)), , drop = FALSE]
+dev_score2 <- dev_score[
+  !is.infinite(rowSums(dev_score, na.rm = TRUE)), , drop = FALSE
+]
 colnames(dev_score2) <- motif_cell_names
 print(paste0(
   "Number of motifs not infinite: ", nrow(dev_score2)
 ))
 
-# remove 0 deviations per All samples
-all_zero <- names(which(rowSums(dev_score2) == 0))
+# remove motifs with no non-zero deviation in any cell
+all_zero <- names(which(rowSums(dev_score2 != 0, na.rm = TRUE) == 0))
 dev_score2 <- dev_score2[
   which(!rownames(dev_score2) %in% c(all_zero)),
   ,
@@ -1351,7 +1354,7 @@ if (nrow(dev_score2) == 0) {
   )
 }
 
-# convert to dgCmatrix
+# convert to dgCmatrix; NA/NaN entries are stored explicitly, not dropped
 dev_score3 <- Matrix(as.matrix(dev_score2), sparse = TRUE)
 
 # create metadata object for Seurat object
@@ -1595,7 +1598,7 @@ if (length(unique(proj$Condition)) > 1) {
       name = motifs,
       imputeWeights = getImputeWeights(proj)
     )
-    empty_motif_idx <- which(rowSums((dev_score)) == 0)
+    empty_motif_idx <- which(rowSums(dev_score != 0, na.rm = TRUE) == 0)
     empty_motif <- rownames(dev_score)[empty_motif_idx] 
 
     markersMotifs_df1 <- assay(markersMotifs, "MeanDiff")
