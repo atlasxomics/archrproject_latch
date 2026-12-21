@@ -3,8 +3,8 @@
 # Rebuilds the per-run motif Seurat objects, their h5ad conversions, and the
 # combined motif Seurat object from a saved ArchRProject, using the fixed
 # getDeviation_ArchR (chromVAR z-scores, no log2(x + 1), NA kept as NaN).
-# Motifs, cells, metadata, images, and impute weights are taken from the
-# previous outputs so old and new objects differ only in the motif values.
+# Motifs, cells, metadata, and images are taken from the previous outputs.
+# Saved impute weights are reused when available, otherwise recomputed.
 #
 # Usage:
 #   Rscript motif_fix.R <archrproject_dir> <old_seurat_dir> <umap_csv> \
@@ -65,11 +65,30 @@ archr_names <- vapply(old_features, function(f) {
   hit
 }, character(1))
 
-# Impute weights: reuse the ones saved with the project, which are the ones
-# the original run used for the motif matrix.
+# Saved weights can contain absolute paths from the previous task container.
+# Reuse relocated files when uniquely identifiable within this project.
 impute_weights <- getImputeWeights(proj)
-if (is.null(impute_weights)) {
-  message("No saved impute weights; recomputing with addImputeWeights().")
+if (!is.null(impute_weights)) {
+  project_files <- list.files(archrproj_path, recursive = TRUE, full.names = TRUE)
+  for (i in seq_along(impute_weights$Weights)) {
+    path <- impute_weights$Weights[[i]]
+    if (is.character(path) && length(path) == 1L && !file.exists(path)) {
+      hits <- project_files[basename(project_files) == basename(path)]
+      if (length(hits) == 1L) {
+        impute_weights$Weights[[i]] <- hits[[1]]
+        message("Relocated impute weight file: ", hits[[1]])
+      }
+    }
+  }
+}
+missing_weights <- is.null(impute_weights) ||
+  length(impute_weights$Weights) == 0L ||
+  any(vapply(impute_weights$Weights, function(x) {
+    is.character(x) && (length(x) != 1L || !all(file.exists(x)))
+  }, logical(1)))
+if (missing_weights) {
+  warning("Saved impute weights are unavailable; recomputing with ",
+          "addImputeWeights(). Results may differ from the original weights.")
   proj <- addImputeWeights(proj)
   impute_weights <- getImputeWeights(proj)
 }
