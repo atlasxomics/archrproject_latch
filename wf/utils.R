@@ -311,7 +311,8 @@ add_motif_annotations <- function(proj, genome) {
     "hg38" = "cisbp",
     "mm10" = "cisbp",
     "mm39" = "cisbp",
-    "rnor6" = "encode"
+    "rnor6" = "encode",
+    "rn8" = "encode"
   )
 
   if (is.null(motif_set[[genome]])) {
@@ -321,7 +322,7 @@ add_motif_annotations <- function(proj, genome) {
   species <- NULL
   if (genome == "mm39") {
     species <- "Mus musculus"
-  } else if (genome == "rnor6") {
+  } else if (genome %in% c("rnor6", "rn8")) {
     species <- ArchR::getGenome(ArchRProj = proj)
   }
 
