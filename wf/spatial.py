@@ -236,8 +236,13 @@ def run_spatial_autocorr(
     """Compute Moran's I per feature using squidpy. Returns DataFrame sorted by I descending."""
     import squidpy as sq
 
+    # Samples share coordinate ranges, so restrict neighbors to the same sample.
+    sample_key = "sample" if "sample" in adata.obs.columns else None
+    _ensure_obs_categorical(adata, sample_key)
     if "spatial_connectivities" not in adata.obsp:
-        sq.gr.spatial_neighbors(adata, coord_type="grid", n_neighs=4, n_rings=1)
+        sq.gr.spatial_neighbors(
+            adata, coord_type="grid", n_neighs=4, n_rings=1, library_key=sample_key
+        )
 
     layer = None
     for candidate in ["log1p", "lognorm", "normalized"]:
