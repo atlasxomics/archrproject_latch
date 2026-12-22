@@ -1824,7 +1824,9 @@ spatial_all <- do.call(rbind, spatial)
 write.csv(spatial_all, "spatial.csv")
 
 combined <- combine_objs(all, UMAPHarmony, samples, spatial, project_name)
-combined_m <- combine_objs(all_m, UMAPHarmony, samples, spatial, project_name)
+combined_m <- combine_objs(
+  all_m, UMAPHarmony, samples, spatial, project_name, motif_scores = TRUE
+)
 
 saveRDS(combined, "combined.rds", compress = FALSE)
 saveRDS(combined_m, "combined_m.rds", compress = FALSE)

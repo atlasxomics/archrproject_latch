@@ -503,20 +503,25 @@ find_samples_name <- function(seurat_lst) {
 }
 
 combine_objs <- function(
-  seurat_lst, umap_embedding, samples, spatial, project_name
+  seurat_lst, umap_embedding, samples, spatial, project_name,
+  motif_scores = FALSE
 ) {
 
   # ----------- Filter SeuratObjs  -----------
   # Remove cell with NA counts from each SeuratObj
-  to_remove <- lapply(seurat_lst, function(x) {
-    names(which(colSums(is.na(x@assays[[1]]@counts)) > 0))
-  })
-  filtered <- mapply(
-    function(x, y) x[, !colnames(x) %in% y],
-    seurat_lst,
-    to_remove,
-    SIMPLIFY = FALSE
-  )
+  filtered <- seurat_lst
+  if (!motif_scores) {
+    to_remove <- lapply(seurat_lst, function(x) {
+      names(which(colSums(is.na(x@assays[[1]]@counts)) > 0))
+    })
+    filtered <- mapply(
+      function(x, y) x[, !colnames(x) %in% y],
+      seurat_lst,
+      to_remove,
+      SIMPLIFY = FALSE
+    )
+
+  }
 
   # ----------- Prepare coordinates -----------
   # Make combinations of spatial coordinates, return as matrix; if n=1, simply
@@ -586,7 +591,7 @@ combine_objs <- function(
 
     combined_mat <- do.call(cbind, counts_mats)
     has_variable_feature_input <- nrow(combined_mat) > 1 &&
-      Matrix::nnzero(combined_mat) > 0
+      isTRUE(Matrix::nnzero(combined_mat) > 0)
 
     combined <- Seurat::CreateSeuratObject(
       counts = combined_mat,
@@ -625,21 +630,31 @@ combine_objs <- function(
     combined <- SeuratObject::JoinLayers(combined)
   }
 
-  # Normalize and calculate variable features
-  combined <- Seurat::NormalizeData(
-    combined, normalization.method = "LogNormalize", scale.factor = 10000
-  )
-
-  if (has_variable_feature_input) {
-    combined <- Seurat::FindVariableFeatures(
-      combined, selection.method = "vst", nfeatures = 2000, slot = "counts"
+  # Motif deviations are signed z-scores with meaningful missing values.
+  # Preserve them in the data layer without count-based transformations.
+  if (motif_scores) {
+    combined <- Seurat::SetAssayData(
+      combined, slot = "data",
+      new.data = Seurat::GetAssayData(combined, slot = "counts")
     )
   } else {
-    message(
-      "Skipping variable feature selection: combined matrix has too few ",
-      "non-zero features."
+    # Normalize and calculate variable features
+    combined <- Seurat::NormalizeData(
+      combined, normalization.method = "LogNormalize", scale.factor = 10000
     )
-    Seurat::VariableFeatures(combined) <- rownames(combined)
+
+    if (has_variable_feature_input) {
+      combined <- Seurat::FindVariableFeatures(
+        combined, selection.method = "vst", nfeatures = 2000, slot = "counts"
+      )
+    } else {
+      message(
+        "Skipping variable feature selection: combined matrix has too few ",
+        "non-zero features."
+      )
+      Seurat::VariableFeatures(combined) <- rownames(combined)
+    }
+
   }
 
   # Make clusters factors
