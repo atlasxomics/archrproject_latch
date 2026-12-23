@@ -3,6 +3,7 @@ library("BSgenome")
 library("BSgenome.Hsapiens.UCSC.hg38")
 library("BSgenome.Mmusculus.UCSC.mm10")
 library("BSgenome.Mmusculus.UCSC.mm39")
+library("BSgenome.Rnorvegicus.ATX.rn8")
 library("BSgenome.Rnorvegicus.UCSC.rn6")
 library("ComplexHeatmap")
 library("chromVARmotifs")
@@ -170,9 +171,36 @@ if (genome %in% c("hg38", "mm10")) {
     geneAnnotation = geneAnnotation,
     genomeAnnotation = genomeAnnotation
   )
+} else if (genome == "rn8") {
+
+  load(
+    "/root/custom_ArchR_genomes_and_annotations/rn8/rn8_ensembl116_ArchR_annotations.rda"
+  )
+  arrow_files <- createArrowFiles(
+    inputFiles = inputs,
+    geneAnnotation = geneAnnotation,
+    genomeAnnotation = genomeAnnotation,
+    sampleNames = names(inputs),
+    minTSS = min_tss,
+    minFrags = min_frags,
+    maxFrags = 1e+07,
+    excludeChr = exclude_chromosomes,
+    addTileMat = TRUE,
+    addGeneScoreMat = TRUE,
+    offsetPlus = 0,
+    offsetMinus = 0,
+    TileMatParams = list(tileSize = tile_size)
+  )
+
+  proj <- ArchRProject(
+    ArrowFiles = arrow_files,
+    outputDirectory = out_dir,
+    geneAnnotation = geneAnnotation,
+    genomeAnnotation = genomeAnnotation
+  )
 } else {
   stop(
-    "Genome not one of 'hg38', 'mm10', 'mm39', 'rnor6'; please supply a supported genome."
+    "Genome not one of 'hg38', 'mm10', 'mm39', 'rnor6', 'rn8'; please supply a supported genome."
   )
 }
 
@@ -979,6 +1007,8 @@ if (genome == "hg38") {
   genome_size <- 2.7e+09
 } else if (genome == "rnor6") {
   genome_size <- 2.9e+09
+} else if (genome == "rn8") {
+  genome_size <- 2.8e+09
 } else {
   stop(
     "No genome size configured for genome: ", genome
